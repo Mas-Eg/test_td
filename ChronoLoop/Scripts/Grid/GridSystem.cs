@@ -11,6 +11,7 @@ namespace ChronoLoop
         [SerializeField, Min(2)] private int height = 8;
         [SerializeField, Min(0.5f)] private float cellSize = 1f;
         [SerializeField] private Vector3 origin = Vector3.zero;
+
         [Header("Models")]
         [SerializeField] private GameObject grassModel;
         [SerializeField] private GameObject dirtModel;
@@ -19,12 +20,13 @@ namespace ChronoLoop
         [SerializeField] private GameObject rockModel;
         [SerializeField] private GameObject towerModel;
         [SerializeField] private GameObject citadelModel;
+
         [Header("Endpoints")]
         [SerializeField] private Vector2Int spawnCell = new Vector2Int(0, 3);
         [SerializeField] private Vector2Int citadelCell = new Vector2Int(11, 3);
 
         private GridCell[,] cells;
-        private GameObject citadelInstance;
+
         public int Width => width;
         public int Height => height;
         public float CellSize => cellSize;
@@ -32,68 +34,146 @@ namespace ChronoLoop
         public Vector2Int CitadelCell => citadelCell;
         public event Action<GridCell> CellChanged;
         public event Action<GridCell> CellClicked;
+
         public IEnumerable<GridCell> AllCells
         {
-            get { if (cells == null) yield break; for (int x = 0; x < width; x++) for (int y = 0; y < height; y++) yield return cells[x, y]; }
+            get
+            {
+                if (cells == null)
+                    yield break;
+
+                for (int x = 0; x < width; x++)
+                for (int y = 0; y < height; y++)
+                    yield return cells[x, y];
+            }
         }
 
-        public void Configure(int w, int h, float size, GameObject grass, GameObject dirt, GameObject road, GameObject tree, GameObject rock, GameObject tower, GameObject citadel)
+        public void Configure(int w, int h, float size, GameObject grass, GameObject dirt,
+            GameObject road, GameObject tree, GameObject rock, GameObject tower, GameObject citadel)
         {
-            width = w; height = h; cellSize = size;
-            grassModel = grass; dirtModel = dirt; roadModel = road; treeModel = tree; rockModel = rock; towerModel = tower; citadelModel = citadel;
-            spawnCell = new Vector2Int(0, h / 2);
-            citadelCell = new Vector2Int(w - 1, h / 2);
+            width = Mathf.Max(2, w);
+            height = Mathf.Max(2, h);
+            cellSize = Mathf.Max(0.5f, size);
+
+            grassModel = grass;
+            dirtModel = dirt;
+            roadModel = road;
+            treeModel = tree;
+            rockModel = rock;
+            towerModel = tower;
+            citadelModel = citadel;
+
+            spawnCell = new Vector2Int(0, height / 2);
+            citadelCell = new Vector2Int(width - 1, height / 2);
         }
 
         public void BuildGrid()
         {
+            if (width < 2 || height < 2 || cellSize <= 0f)
+            {
+                Debug.LogError("GridSystem: width/height must be >= 2 and cellSize must be positive.", this);
+                return;
+            }
+
+            if (!InBounds(spawnCell) || !InBounds(citadelCell) || spawnCell == citadelCell)
+            {
+                Debug.LogError("GridSystem: Spawn and Citadel cells must be distinct coordinates inside the grid.", this);
+                return;
+            }
+
             ClearChildren();
             cells = new GridCell[width, height];
+
             for (int x = 0; x < width; x++)
             for (int y = 0; y < height; y++)
             {
-                var go = new GameObject($"Cell_{x}_{y}");
-                go.transform.SetParent(transform, false);
-                go.transform.position = CellToWorld(new Vector2Int(x, y));
-                var cell = go.AddComponent<GridCell>();
-                cell.Initialize(this, new Vector2Int(x, y), grassModel, TileKind.Grass);
+                Vector2Int coordinates = new Vector2Int(x, y);
+                var cellObject = new GameObject($"Cell_{x}_{y}");
+                cellObject.transform.SetParent(transform, false);
+                cellObject.transform.localPosition = origin + new Vector3(x * cellSize, 0f, y * cellSize);
+
+                GridCell cell = cellObject.AddComponent<GridCell>();
+                cell.Initialize(this, coordinates, grassModel, TileKind.Grass);
                 cells[x, y] = cell;
             }
-            cells[spawnCell.x, spawnCell.y].SetGroundVisual(dirtModel);
-            cells[spawnCell.x, spawnCell.y].SetKind(TileKind.Spawn);
+
+            GridCell spawn = GetCell(spawnCell);
+            spawn.SetGroundVisual(dirtModel);
+            spawn.SetKind(TileKind.Spawn);
+
+            GridCell citadel = GetCell(citadelCell);
+            citadel.SetGroundVisual(dirtModel);
+            citadel.SetKind(TileKind.Citadel);
+
             if (citadelModel != null)
             {
-                citadelInstance = Instantiate(citadelModel, CellToWorld(citadelCell), Quaternion.identity, transform);
-                citadelInstance.name = "Citadel";
+                GameObject citadelInstance = Instantiate(citadelModel, citadel.transform);
+                citadelInstance.name = "CitadelVisual";
+                citadelInstance.transform.localPosition = Vector3.zero;
+                citadelInstance.transform.localRotation = Quaternion.identity;
             }
-            cells[citadelCell.x, citadelCell.y].SetGroundVisual(dirtModel);
-            cells[citadelCell.x, citadelCell.y].SetKind(TileKind.Citadel);
         }
 
         private void ClearChildren()
         {
             for (int i = transform.childCount - 1; i >= 0; i--)
             {
-                var child = transform.GetChild(i).gameObject;
-                if (Application.isPlaying) Destroy(child); else DestroyImmediate(child);
+                GameObject child = transform.GetChild(i).gameObject;
+                if (Application.isPlaying)
+                    Destroy(child);
+                else
+                    DestroyImmediate(child);
             }
+
+            cells = null;
         }
 
-        public bool InBounds(Vector2Int p) => p.x >= 0 && p.y >= 0 && p.x < width && p.y < height;
-        public GridCell GetCell(Vector2Int p) => InBounds(p) && cells != null ? cells[p.x, p.y] : null;
-        public Vector3 CellToWorld(Vector2Int p) => origin + new Vector3(p.x * cellSize, 0f, p.y * cellSize);
-        public Vector2Int WorldToCell(Vector3 world)
+        public bool InBounds(Vector2Int position)
         {
-            Vector3 local = world - origin;
-            return new Vector2Int(Mathf.RoundToInt(local.x / cellSize), Mathf.RoundToInt(local.z / cellSize));
+            return position.x >= 0 && position.y >= 0 &&
+                   position.x < width && position.y < height;
         }
-        public List<GridCell> GetOrthogonalNeighbors(Vector2Int p)
+
+        public GridCell GetCell(Vector2Int position)
+        {
+            return InBounds(position) && cells != null ? cells[position.x, position.y] : null;
+        }
+
+        public Vector3 CellToWorld(Vector2Int position)
+        {
+            Vector3 localPosition = origin + new Vector3(position.x * cellSize, 0f, position.y * cellSize);
+            return transform.TransformPoint(localPosition);
+        }
+
+        public Vector2Int WorldToCell(Vector3 worldPosition)
+        {
+            Vector3 localPosition = transform.InverseTransformPoint(worldPosition) - origin;
+            return new Vector2Int(
+                Mathf.RoundToInt(localPosition.x / cellSize),
+                Mathf.RoundToInt(localPosition.z / cellSize));
+        }
+
+        public List<GridCell> GetOrthogonalNeighbors(Vector2Int position)
         {
             var result = new List<GridCell>(4);
-            Vector2Int[] offsets = { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right };
-            foreach (var offset in offsets) { var c = GetCell(p + offset); if (c != null) result.Add(c); }
+            Vector2Int[] offsets =
+            {
+                Vector2Int.up,
+                Vector2Int.down,
+                Vector2Int.left,
+                Vector2Int.right
+            };
+
+            foreach (Vector2Int offset in offsets)
+            {
+                GridCell neighbor = GetCell(position + offset);
+                if (neighbor != null)
+                    result.Add(neighbor);
+            }
+
             return result;
         }
+
         public GameObject GetVisual(TileKind kind)
         {
             switch (kind)
@@ -105,23 +185,46 @@ namespace ChronoLoop
                 default: return grassModel;
             }
         }
-        public bool TryPlace(Vector2Int p, TileKind kind)
+
+        public bool TryPlace(Vector2Int position, TileKind kind)
         {
-            var cell = GetCell(p);
-            if (cell == null || p == spawnCell || p == citadelCell) return false;
-            if (kind == TileKind.Road && cell.Kind != TileKind.Grass) return false;
-            if (kind != TileKind.Road && kind != TileKind.Tower && cell.Kind != TileKind.Grass) return false;
+            GridCell cell = GetCell(position);
+            if (cell == null || position == spawnCell || position == citadelCell)
+                return false;
+
+            if (kind == TileKind.Grass || kind == TileKind.Spawn || kind == TileKind.Citadel)
+                return false;
+
+            if (kind == TileKind.Road && cell.Kind != TileKind.Grass)
+                return false;
+
+            if (kind != TileKind.Road && kind != TileKind.Tower &&
+                cell.Kind != TileKind.Grass && cell.Kind != TileKind.Road)
+                return false;
+
             bool success = cell.TrySet(kind, GetVisual(kind));
-            if (success) CellChanged?.Invoke(cell);
+            if (success)
+                CellChanged?.Invoke(cell);
+
             return success;
         }
-        public bool Remove(Vector2Int p)
+
+        public bool Remove(Vector2Int position)
         {
-            var cell = GetCell(p);
-            if (cell == null || p == spawnCell || p == citadelCell || cell.Kind == TileKind.Road) return false;
-            cell.ClearToGrass(grassModel); CellChanged?.Invoke(cell); return true;
+            GridCell cell = GetCell(position);
+            if (cell == null || position == spawnCell || position == citadelCell ||
+                cell.Kind == TileKind.Road)
+                return false;
+
+            cell.ClearToGrass(grassModel);
+            CellChanged?.Invoke(cell);
+            return true;
         }
+
         public void HandleCellClicked(GridCell cell) => CellClicked?.Invoke(cell);
-        public bool IsModelConfigured => grassModel != null && roadModel != null && treeModel != null && rockModel != null && towerModel != null && citadelModel != null;
+
+        public bool IsModelConfigured =>
+            grassModel != null && roadModel != null && treeModel != null &&
+            rockModel != null && towerModel != null && citadelModel != null;
     }
 }
