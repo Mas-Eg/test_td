@@ -115,6 +115,10 @@ namespace ChronoLoop.Gameplay
 
             EnemyController target = null;
             float bestDistance = float.MaxValue;
+            TowerSynergyReceiver synergy = GetComponentInParent<TowerSynergyReceiver>();
+            if (synergy == null)
+                synergy = GetComponentInChildren<TowerSynergyReceiver>();
+            float effectiveRange = data.range * (synergy != null ? synergy.RangeMultiplier : 1f);
 
             foreach (EnemyController enemy in FindObjectsByType<EnemyController>(FindObjectsSortMode.None))
             {
@@ -129,7 +133,7 @@ namespace ChronoLoop.Gameplay
                 delta.y = 0f;
                 float distance = delta.magnitude;
 
-                if (distance <= data.range && distance < bestDistance)
+                if (distance <= effectiveRange && distance < bestDistance)
                 {
                     bestDistance = distance;
                     target = enemy;
