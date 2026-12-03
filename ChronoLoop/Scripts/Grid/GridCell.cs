@@ -21,23 +21,25 @@ namespace ChronoLoop
                 Content.transform.localPosition = Vector3.zero;
                 Content.transform.localRotation = Quaternion.identity;
             }
-            var collider = GetComponent<BoxCollider>();
-            if (collider == null) collider = gameObject.AddComponent<BoxCollider>();
-            collider.size = new Vector3(0.96f, 0.3f, 0.96f);
-            collider.center = new Vector3(0f, 0.05f, 0f);
+
+            BoxCollider cellCollider = GetComponent<BoxCollider>();
+            if (cellCollider == null)
+                cellCollider = gameObject.AddComponent<BoxCollider>();
+
+            cellCollider.size = new Vector3(0.96f, 0.3f, 0.96f);
+            cellCollider.center = new Vector3(0f, 0.05f, 0f);
         }
 
         public bool TrySet(TileKind kind, GameObject visual)
         {
-            if (kind == TileKind.Grass || kind == TileKind.Spawn || kind == TileKind.Citadel) return false;
-            if (Kind != TileKind.Grass && Kind != TileKind.Road) return false;
-            if (Content != null) Destroy(Content);
+            if (kind == TileKind.Grass || kind == TileKind.Spawn || kind == TileKind.Citadel)
+                return false;
+            if (Kind != TileKind.Grass && Kind != TileKind.Road)
+                return false;
+
+            DestroyContent();
             Content = visual != null ? Instantiate(visual, transform) : null;
-            if (Content != null)
-            {
-                Content.transform.localPosition = Vector3.zero;
-                Content.transform.localRotation = Quaternion.identity;
-            }
+            ResetContentTransform();
             Kind = kind;
             return true;
         }
@@ -46,27 +48,50 @@ namespace ChronoLoop
 
         public void SetGroundVisual(GameObject ground)
         {
-            if (Content != null) Destroy(Content);
+            DestroyContent();
             Content = ground != null ? Instantiate(ground, transform) : null;
-            if (Content != null)
-            {
-                Content.transform.localPosition = Vector3.zero;
-                Content.transform.localRotation = Quaternion.identity;
-            }
+            ResetContentTransform();
         }
 
         public void ClearToGrass(GameObject grassVisual)
         {
-            if (Kind == TileKind.Citadel || Kind == TileKind.Spawn) return;
-            if (Content != null) Destroy(Content);
+            if (Kind == TileKind.Citadel || Kind == TileKind.Spawn)
+                return;
+
+            DestroyContent();
             Content = grassVisual != null ? Instantiate(grassVisual, transform) : null;
-            if (Content != null) Content.transform.localPosition = Vector3.zero;
+            ResetContentTransform();
             Kind = TileKind.Grass;
+        }
+
+        private void DestroyContent()
+        {
+            if (Content == null)
+                return;
+
+            // Destroy is deferred and invalid in Edit Mode. Scene generation and tile
+            // replacement also run outside Play Mode, where DestroyImmediate is required.
+            if (Application.isPlaying)
+                Destroy(Content);
+            else
+                DestroyImmediate(Content);
+
+            Content = null;
+        }
+
+        private void ResetContentTransform()
+        {
+            if (Content == null)
+                return;
+
+            Content.transform.localPosition = Vector3.zero;
+            Content.transform.localRotation = Quaternion.identity;
         }
 
         private void OnMouseDown()
         {
-            if (Grid != null) Grid.HandleCellClicked(this);
+            if (Grid != null)
+                Grid.HandleCellClicked(this);
         }
     }
 }
