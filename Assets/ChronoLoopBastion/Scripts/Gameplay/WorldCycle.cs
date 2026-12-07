@@ -1,0 +1,58 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.Rendering.Universal;
+
+namespace ChronoLoop.Gameplay
+{
+    public sealed class DayNightCycle : MonoBehaviour
+    {
+        [SerializeField] private Light2D globalLight;
+        [SerializeField, Min(0.1f)] private float phaseSeconds = 60f;
+        [SerializeField] private Color day = new Color(1f, 0.9f, 0.72f);
+        [SerializeField] private Color night = new Color(0.2f, 0.25f, 0.5f);
+
+        private float timer;
+
+        public bool IsNight { get; private set; }
+        public event System.Action<bool> PhaseChanged;
+
+        private void Update()
+        {
+            if (globalLight == null || phaseSeconds <= 0f)
+                return;
+
+            timer += Time.deltaTime;
+            float phaseTime = timer % (phaseSeconds * 2f);
+            bool isNightNow = phaseTime >= phaseSeconds;
+
+            if (isNightNow != IsNight)
+            {
+                IsNight = isNightNow;
+                PhaseChanged?.Invoke(IsNight);
+            }
+
+            float blend = IsNight
+                ? (phaseTime - phaseSeconds) / phaseSeconds
+                : 1f - phaseTime / phaseSeconds;
+
+            globalLight.color = Color.Lerp(day, night, blend);
+            globalLight.intensity = Mathf.Lerp(1f, 0.35f, blend);
+        }
+    }
+
+    public sealed class GameSpeed : MonoBehaviour
+    {
+        private void Update()
+        {
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard != null && keyboard.spaceKey.wasPressedThisFrame)
+                Time.timeScale = Mathf.Approximately(Time.timeScale, 0f) ? 1f : 0f;
+        }
+
+        public void Pause() => Time.timeScale = 0f;
+        public void Normal() => Time.timeScale = 1f;
+        public void Fast() => Time.timeScale = 2f;
+
+        private void OnDisable() => Time.timeScale = 1f;
+    }
+}
