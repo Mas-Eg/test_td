@@ -24,6 +24,17 @@ namespace ChronoLoop.Gameplay
             while (hand.Count < handLimit && Draw()) { }
         }
 
+        public void ResetDeck()
+        {
+            drawPile.Clear();
+            discardPile.Clear();
+            hand.Clear();
+            drawClock = 0f;
+            drawPile.AddRange(startingDeck);
+            Shuffle(drawPile);
+            while (hand.Count < handLimit && Draw()) { }
+        }
+
         private void Update()
         {
             if (hand.Count >= handLimit || Time.timeScale <= 0f) return;

@@ -121,6 +121,10 @@ namespace ChronoLoop.Editor
             SetObject(session, "waveDirector", waves);
             SetObject(session, "citadelHealth", citadel);
             SetObject(session, "roads", roads);
+            SetObject(session, "grid", grid);
+            SetObject(session, "synergy", synergy);
+            SetObject(session, "resources", resources);
+            SetObject(session, "deck", deck);
 
             GameObject narrativeObject = Child(root, "NarrativeManager");
             NarrativeManager narrative = narrativeObject.AddComponent<NarrativeManager>();
@@ -172,7 +176,7 @@ namespace ChronoLoop.Editor
             Selection.activeGameObject = root;
 
             EditorUtility.DisplayDialog("Chrono-Loop MVP ready",
-                "Created " + ScenePath + "\n\nControls:\n1-5: select build mode\nC: toggle card mode\n1-5 in card mode: select hand card\nClick cells to place/build.\n\nBuild a continuous road from the left spawn to the Citadel before the first wave starts.",
+                "Created " + ScenePath + "\n\nControls:\n1-5: select build mode\nC: toggle card mode\n1-5 in card mode: select hand card\nClick cells to place/build.\n\nBuild a continuous road from the left spawn to the Citadel before the first wave starts. Press R after a run ends to begin the next time loop.",
                 "OK");
         }
 

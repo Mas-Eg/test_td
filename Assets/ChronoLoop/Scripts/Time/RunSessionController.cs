@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 using ChronoLoop.Gameplay;
 
 namespace ChronoLoop
@@ -9,6 +10,10 @@ namespace ChronoLoop
         [SerializeField] private WaveDirector waveDirector;
         [SerializeField] private CitadelHealth citadelHealth;
         [SerializeField] private RoadBuilder roads;
+        [SerializeField] private GridSystem grid;
+        [SerializeField] private SynergySystem synergy;
+        [SerializeField] private ResourceManager resources;
+        [SerializeField] private DeckController deck;
         private int lastRoadPathCount;
         [SerializeField, Min(0)] private int completionFragmentReward = 1;
         private bool finished;
@@ -19,6 +24,10 @@ namespace ChronoLoop
             if (waveDirector == null) waveDirector = FindFirstObjectByType<WaveDirector>();
             if (citadelHealth == null) citadelHealth = FindFirstObjectByType<CitadelHealth>();
             if (roads == null) roads = FindFirstObjectByType<RoadBuilder>();
+            if (grid == null) grid = FindFirstObjectByType<GridSystem>();
+            if (synergy == null) synergy = FindFirstObjectByType<SynergySystem>();
+            if (resources == null) resources = FindFirstObjectByType<ResourceManager>();
+            if (deck == null) deck = FindFirstObjectByType<DeckController>();
             lastRoadPathCount = roads != null ? roads.Path.Count : 0;
         }
 
@@ -39,6 +48,29 @@ namespace ChronoLoop
             }
             lastRoadPathCount = roads != null ? roads.Path.Count : 0;
             timeLoop.BeginLoop();
+        }
+
+        private void Update()
+        {
+            Keyboard keyboard = Keyboard.current;
+            if (finished && keyboard != null && keyboard.rKey.wasPressedThisFrame)
+                StartNextLoop();
+        }
+
+        public bool StartNextLoop()
+        {
+            if (!finished || timeLoop == null || timeLoop.Phase == LoopPhase.Active) return false;
+            finished = false;
+            grid?.ResetBoard();
+            roads?.ResetPath();
+            citadelHealth?.ResetHealth();
+            resources?.ResetForNewRun();
+            deck?.ResetDeck();
+            synergy?.RecalculateAll();
+            lastRoadPathCount = roads != null ? roads.Path.Count : 0;
+            if (!timeLoop.BeginLoop()) { finished = true; return false; }
+            waveDirector?.StartRun();
+            return true;
         }
 
         private void OnDisable()

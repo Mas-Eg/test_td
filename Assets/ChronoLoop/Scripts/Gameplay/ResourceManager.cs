@@ -24,6 +24,12 @@ namespace ChronoLoop.Gameplay
             Wallet.AddMana(amount);
         }
 
+        public void ResetForNewRun()
+        {
+            Wallet = new RunEconomy(startMana, startGold);
+            manaClock = 0f;
+        }
+
         public bool CanPlay(TileDataSO card) => card != null && Wallet != null && Wallet.CanSpendMana(card.manaCost);
         public bool TrySpendMana(int amount) => Wallet != null && Wallet.SpendMana(amount);
         public void BurnCard() => Wallet?.AddMana(2);

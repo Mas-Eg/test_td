@@ -18,6 +18,11 @@ namespace ChronoLoop.Gameplay
             Changed?.Invoke(HP);
             if (HP == 0) Fallen?.Invoke();
         }
+        public void ResetHealth()
+        {
+            HP = Mathf.Max(1, maxHp);
+            Changed?.Invoke(HP);
+        }
         public void Restore(int amount)
         {
             if (amount <= 0 || HP <= 0) return;

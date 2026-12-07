@@ -40,6 +40,14 @@ namespace ChronoLoop
             path.Add(grid.SpawnCell);
         }
 
+        public void ResetPath()
+        {
+            path.Clear();
+            IsComplete = false;
+            if (grid != null) path.Add(grid.SpawnCell);
+            PathChanged?.Invoke(path.AsReadOnly());
+        }
+
         public bool TryExtend(Vector2Int next)
         {
             if (grid == null || path.Count == 0 || IsComplete || !grid.InBounds(next))

@@ -32,7 +32,15 @@ namespace ChronoLoop.Gameplay
             if (resources == null) resources = FindFirstObjectByType<ResourceManager>();
         }
 
-        private void Start() { if (waves.Count > 0) run = StartCoroutine(RunWaves()); }
+        private void Start() => StartRun();
+
+        public void StartRun()
+        {
+            CancelRun();
+            CurrentWave = 0;
+            BossDefeated = false;
+            if (waves.Count > 0) run = StartCoroutine(RunWaves());
+        }
 
         public void CancelRun()
         {

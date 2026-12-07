@@ -79,6 +79,8 @@ namespace ChronoLoop
 
         public void ConfigureTowerDefinition(TowerDataSO definition) => towerDefinition = definition;
 
+        public void ResetBoard() => BuildGrid();
+
         public void BuildGrid()
         {
             if (width < 2 || height < 2 || cellSize <= 0f)
