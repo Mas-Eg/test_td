@@ -51,6 +51,11 @@ namespace ChronoLoop
             }
         }
 
+        private void Awake()
+        {
+            if (cells == null) BuildGrid();
+        }
+
         public void Configure(int w, int h, float size, GameObject grass, GameObject dirt,
             GameObject road, GameObject tree, GameObject rock, GameObject tower, GameObject citadel)
         {

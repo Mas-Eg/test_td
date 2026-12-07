@@ -37,6 +37,7 @@ namespace ChronoLoop
                 enabled = false;
                 return;
             }
+            lastRoadPathCount = roads != null ? roads.Path.Count : 0;
             timeLoop.BeginLoop();
         }
 

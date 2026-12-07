@@ -79,7 +79,6 @@ namespace ChronoLoop.Editor
             GridSystem grid = gridObject.AddComponent<GridSystem>();
             grid.Configure(12, 8, 1f, grass, dirt, road, tree, rock, towerVisual, citadelVisual);
             grid.ConfigureTowerDefinition(towerData);
-            grid.BuildGrid();
 
             GameObject roadObject = Child(root, "RoadBuilder");
             RoadBuilder roads = roadObject.AddComponent<RoadBuilder>();
@@ -101,8 +100,9 @@ namespace ChronoLoop.Editor
             build.Initialize(grid, roads, synergy);
             build.ConfigureCards(deck, resources);
 
-            GridCell citadelCell = grid.GetCell(grid.CitadelCell);
-            CitadelHealth citadel = citadelCell.gameObject.AddComponent<CitadelHealth>();
+            GameObject citadelObject = Child(root, "Citadel_Runtime");
+            citadelObject.transform.position = grid.CellToWorld(grid.CitadelCell);
+            CitadelHealth citadel = citadelObject.AddComponent<CitadelHealth>();
 
             GameObject timeObject = Child(root, "TimeLoopManager");
             TimeLoopManager timeLoop = timeObject.AddComponent<TimeLoopManager>();

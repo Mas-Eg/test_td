@@ -11,13 +11,27 @@ namespace ChronoLoop
         private readonly HashSet<Vector2Int> activeForestCells = new HashSet<Vector2Int>();
         public int ActiveGroveCount { get; private set; }
 
+        private void Awake()
+        {
+            if (grid == null) grid = FindFirstObjectByType<GridSystem>();
+            Subscribe();
+        }
+        private void Start() => RecalculateAll();
         public void Initialize(GridSystem targetGrid)
         {
+            Unsubscribe();
             grid = targetGrid;
-            grid.CellChanged += OnCellChanged;
+            Subscribe();
             RecalculateAll();
         }
-        private void OnDestroy() { if (grid != null) grid.CellChanged -= OnCellChanged; }
+        private void OnEnable() => Subscribe();
+        private void OnDisable() => Unsubscribe();
+        private void Subscribe()
+        {
+            if (grid != null) grid.CellChanged -= OnCellChanged;
+            if (grid != null) grid.CellChanged += OnCellChanged;
+        }
+        private void Unsubscribe() { if (grid != null) grid.CellChanged -= OnCellChanged; }
         private void OnCellChanged(GridCell _) => RecalculateAll();
 
         public void RecalculateAll()

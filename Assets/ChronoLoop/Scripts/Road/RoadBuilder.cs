@@ -18,6 +18,13 @@ namespace ChronoLoop
         public event Action<IReadOnlyList<Vector2Int>> PathChanged;
         public event Action PathCompleted;
 
+        private void Awake()
+        {
+            if (grid == null) grid = FindFirstObjectByType<GridSystem>();
+            path.Clear();
+            if (grid != null) path.Add(grid.SpawnCell);
+        }
+
         public void Initialize(GridSystem targetGrid)
         {
             grid = targetGrid;
