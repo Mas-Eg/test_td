@@ -28,7 +28,7 @@ namespace ChronoLoop.Editor
                 return;
             }
 
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWants())
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
                 return;
 
             if (!URPMaterialRepair.EnsureMaterialAssets())
