@@ -25,6 +25,75 @@ namespace ChronoLoop
             if (grid != null) path.Add(grid.SpawnCell);
         }
 
+        private void Start()
+        {
+            if (grid == null)
+                grid = FindFirstObjectByType<GridSystem>();
+
+            if (grid == null)
+            {
+                Debug.LogError("RoadBuilder: GridSystem was not found; default route was not generated.", this);
+                return;
+            }
+
+            if (path.Count <= 1)
+                BuildDefaultRoute();
+
+            grid.PopulateEnvironment(path);
+        }
+
+        /// <summary>
+        /// Creates a deterministic, winding spawn-to-Citadel route for the first playable run.
+        /// Players can extend/customize the route later through the normal build controls.
+        /// </summary>
+        private void BuildDefaultRoute()
+        {
+            ResetPath();
+
+            int middleY = Mathf.Clamp(grid.Height / 2, 1, grid.Height - 2);
+            int firstTurnX = Mathf.Clamp(grid.Width / 5, 1, grid.Width - 3);
+            int secondTurnX = Mathf.Clamp(grid.Width / 2, firstTurnX + 1, grid.Width - 2);
+            int thirdTurnX = Mathf.Clamp((grid.Width * 2) / 3, secondTurnX + 1, grid.Width - 2);
+            int upperY = Mathf.Clamp(middleY - 2, 0, grid.Height - 1);
+            int lowerY = Mathf.Clamp(middleY + 1, 0, grid.Height - 1);
+
+            var waypoints = new List<Vector2Int>
+            {
+                new Vector2Int(firstTurnX, middleY),
+                new Vector2Int(firstTurnX, upperY),
+                new Vector2Int(secondTurnX - 1, upperY),
+                new Vector2Int(secondTurnX - 1, middleY),
+                new Vector2Int(thirdTurnX, middleY),
+                new Vector2Int(thirdTurnX, lowerY),
+                new Vector2Int(grid.CitadelCell.x, lowerY),
+                grid.CitadelCell
+            };
+
+            foreach (Vector2Int waypoint in waypoints)
+            {
+                Vector2Int current = CurrentEndpoint;
+                while (current.x != waypoint.x)
+                {
+                    current.x += waypoint.x > current.x ? 1 : -1;
+                    if (!TryExtend(current))
+                    {
+                        Debug.LogError("RoadBuilder: failed to generate default route at " + current + ".", this);
+                        return;
+                    }
+                }
+
+                while (current.y != waypoint.y)
+                {
+                    current.y += waypoint.y > current.y ? 1 : -1;
+                    if (!TryExtend(current))
+                    {
+                        Debug.LogError("RoadBuilder: failed to generate default route at " + current + ".", this);
+                        return;
+                    }
+                }
+            }
+        }
+
         public void Initialize(GridSystem targetGrid)
         {
             grid = targetGrid;

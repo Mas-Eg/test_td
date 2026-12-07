@@ -26,7 +26,7 @@ namespace ChronoLoop
 
         [Header("Endpoints")]
         [SerializeField] private Vector2Int spawnCell = new Vector2Int(0, 3);
-        [SerializeField] private Vector2Int citadelCell = new Vector2Int(11, 3);
+        [SerializeField] private Vector2Int citadelCell = new Vector2Int(10, 4);
 
         private GridCell[,] cells;
 
@@ -74,7 +74,8 @@ namespace ChronoLoop
             citadelModel = citadel;
 
             spawnCell = new Vector2Int(0, height / 2);
-            citadelCell = new Vector2Int(width - 1, height / 2);
+            // Keep one full cell of visual margin beyond the Citadel footprint.
+            citadelCell = new Vector2Int(Mathf.Max(1, width - 2), height / 2);
         }
 
         public void ConfigureTowerDefinition(TowerDataSO definition) => towerDefinition = definition;
@@ -126,6 +127,42 @@ namespace ChronoLoop
                 citadelInstance.transform.localPosition = Vector3.zero;
                 citadelInstance.transform.localRotation = Quaternion.identity;
                 ModelMaterialBinder.Apply(citadelInstance, "Citadel");
+            }
+        }
+
+        /// <summary>
+        /// Places deterministic scenery after the road has been reserved. The route and
+        /// endpoint cells are never occupied by decorative objects.
+        /// </summary>
+        public void PopulateEnvironment(ICollection<Vector2Int> reservedCells)
+        {
+            var reserved = reservedCells != null
+                ? new HashSet<Vector2Int>(reservedCells)
+                : new HashSet<Vector2Int>();
+
+            for (int x = 0; x < width; x++)
+            for (int y = 0; y < height; y++)
+            {
+                Vector2Int position = new Vector2Int(x, y);
+                if (reserved.Contains(position) ||
+                    RoadBuilder.Manhattan(position, spawnCell) <= 1 ||
+                    RoadBuilder.Manhattan(position, citadelCell) <= 1)
+                    continue;
+
+                GridCell cell = GetCell(position);
+                if (cell == null || cell.Kind != TileKind.Grass)
+                    continue;
+
+                int pattern = (x * 17 + y * 31) % 11;
+                bool borderBand = x == 1 || x == width - 2 || y == 1 || y == height - 2;
+
+                if (borderBand && pattern <= 2)
+                    TryPlace(position, TileKind.Forest);
+                else if (borderBand && pattern == 7)
+                    TryPlace(position, TileKind.Rock);
+                else if (!borderBand && pattern == 10 &&
+                         x > 2 && x < width - 3 && y > 1 && y < height - 2)
+                    TryPlace(position, TileKind.Rock);
             }
         }
 
@@ -244,7 +281,7 @@ namespace ChronoLoop
         public void HandleCellClicked(GridCell cell) => CellClicked?.Invoke(cell);
 
         public bool IsModelConfigured =>
-            grassModel != null && roadModel != null && treeModel != null &&
+            grassModel != null && dirtModel != null && roadModel != null && treeModel != null &&
             rockModel != null && towerModel != null && citadelModel != null;
     }
 }
