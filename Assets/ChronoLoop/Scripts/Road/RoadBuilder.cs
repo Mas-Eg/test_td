@@ -48,7 +48,8 @@ namespace ChronoLoop
             PathChanged?.Invoke(path.AsReadOnly());
         }
 
-        public bool TryExtend(Vector2Int next)
+        // Optional visual keeps compatibility with callers that only provide a cell.
+        public bool TryExtend(Vector2Int next, GameObject visualOverride = null)
         {
             if (grid == null || path.Count == 0 || IsComplete || !grid.InBounds(next))
                 return false;
@@ -67,12 +68,25 @@ namespace ChronoLoop
             }
 
             GridCell cell = grid.GetCell(next);
-            if (cell == null || cell.Kind != TileKind.Grass || !grid.TryPlace(next, TileKind.Road))
+            if (cell == null || cell.Kind != TileKind.Grass ||
+                !grid.TryPlace(next, TileKind.Road, visualOverride))
                 return false;
 
             path.Add(next);
             PathChanged?.Invoke(path.AsReadOnly());
             return true;
+        }
+
+        public List<Vector3> GetWorldPath()
+        {
+            var worldPath = new List<Vector3>(path.Count);
+            if (grid == null)
+                return worldPath;
+
+            foreach (Vector2Int cell in path)
+                worldPath.Add(grid.CellToWorld(cell));
+
+            return worldPath;
         }
 
         public bool IsRoadCell(Vector2Int position) => path.Contains(position);
