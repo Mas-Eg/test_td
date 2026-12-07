@@ -15,7 +15,7 @@ namespace ChronoLoop
         private const float TileBottom = -0.075f;
 
         private GameObject groundSurface;
-        private GameObject groundSource;
+        private static Mesh sharedTileMesh;
         private GameObject roadSurface;
 
         public Vector2Int Coordinates { get; private set; }
@@ -29,7 +29,6 @@ namespace ChronoLoop
             Grid = grid;
             Coordinates = coordinates;
             Kind = kind;
-            groundSource = ground;
             CreateGroundSurface(ground, kind.ToString(), 0f);
 
             BoxCollider cellCollider = GetComponent<BoxCollider>();
@@ -74,7 +73,6 @@ namespace ChronoLoop
 
         public void SetGroundVisual(GameObject ground)
         {
-            groundSource = ground;
             DestroyGroundSurface();
             CreateGroundSurface(ground, ground != null ? ground.name : "Grass", 0f);
         }
@@ -85,7 +83,8 @@ namespace ChronoLoop
                 return;
 
             DestroyContent();
-            SetGroundVisual(grassVisual);
+            // The grass base surface remains underneath all overlays.
+            // Removing the overlay restores it without rebuilding geometry.
             Kind = TileKind.Grass;
         }
 
@@ -100,6 +99,8 @@ namespace ChronoLoop
 
             MeshFilter filter = surface.AddComponent<MeshFilter>();
             filter.sharedMesh = CreateTileMesh();
+            if (objectName == GroundObjectName)
+                groundSurface = surface;
             MeshRenderer renderer = surface.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = ModelMaterialBinder.GetMaterialForRole(materialRole);
 
@@ -117,6 +118,9 @@ namespace ChronoLoop
 
         private static Mesh CreateTileMesh()
         {
+            if (sharedTileMesh != null)
+                return sharedTileMesh;
+
             Mesh mesh = new Mesh { name = "ChronoLoop_FullCellTile" };
             mesh.vertices = new[]
             {
@@ -150,25 +154,25 @@ namespace ChronoLoop
             };
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
-            return mesh;
+            sharedTileMesh = mesh;
+            return sharedTileMesh;
         }
 
         private void DestroyGroundSurface()
         {
+            if (groundSurface == null)
+            {
+                Transform existing = transform.Find(GroundObjectName);
+                if (existing != null)
+                    groundSurface = existing.gameObject;
+            }
+
             if (groundSurface != null)
             {
                 if (Application.isPlaying) Destroy(groundSurface);
                 else DestroyImmediate(groundSurface);
             }
 
-            // The initial ground object is named GroundSurface; road overlays are
-            // stored separately in Content and are not destroyed here.
-            Transform existing = transform.Find(GroundObjectName);
-            if (existing != null)
-            {
-                if (Application.isPlaying) Destroy(existing.gameObject);
-                else DestroyImmediate(existing.gameObject);
-            }
             groundSurface = null;
         }
 
