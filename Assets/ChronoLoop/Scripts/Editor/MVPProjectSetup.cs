@@ -212,8 +212,11 @@ namespace ChronoLoop.Editor
             camera.transform.rotation = Quaternion.Euler(35.264f, 45f, 0f);
             camera.orthographic = true;
 
-            Vector3 boardCenter = grid.CellToWorld(new Vector2Int(
-                (grid.Width - 1) / 2, (grid.Height - 1) / 2));
+            Vector3 boardCenter = (
+                grid.CellToWorld(new Vector2Int(0, 0)) +
+                grid.CellToWorld(new Vector2Int(grid.Width - 1, 0)) +
+                grid.CellToWorld(new Vector2Int(0, grid.Height - 1)) +
+                grid.CellToWorld(new Vector2Int(grid.Width - 1, grid.Height - 1))) * 0.25f;
 
             float halfWidth = grid.Width * grid.CellSize * 0.5f;
             float halfDepth = grid.Height * grid.CellSize * 0.5f;
