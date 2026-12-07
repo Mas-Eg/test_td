@@ -120,6 +120,7 @@ namespace ChronoLoop.Editor
             SetObject(session, "timeLoop", timeLoop);
             SetObject(session, "waveDirector", waves);
             SetObject(session, "citadelHealth", citadel);
+            SetObject(session, "roads", roads);
 
             GameObject narrativeObject = Child(root, "NarrativeManager");
             NarrativeManager narrative = narrativeObject.AddComponent<NarrativeManager>();
@@ -157,7 +158,10 @@ namespace ChronoLoop.Editor
                 light.type = LightType.Directional;
                 light.transform.rotation = Quaternion.Euler(48f, -30f, 0f);
                 light.intensity = 1.2f;
+                DayNightCycle dayNight = light.gameObject.AddComponent<DayNightCycle>();
+                SetObject(dayNight, "directionalLight", light);
             }
+            Child(root, "GameSpeed").AddComponent<GameSpeed>();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[]

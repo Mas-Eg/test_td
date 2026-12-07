@@ -7,6 +7,7 @@ namespace ChronoLoop.Gameplay
     public sealed class DayNightCycle : MonoBehaviour
     {
         [SerializeField] private Light2D globalLight;
+        [SerializeField] private Light directionalLight;
         [SerializeField, Min(0.1f)] private float phaseSeconds = 60f;
         [SerializeField] private Color day = new Color(1f, 0.9f, 0.72f);
         [SerializeField] private Color night = new Color(0.2f, 0.25f, 0.5f);
@@ -18,7 +19,7 @@ namespace ChronoLoop.Gameplay
 
         private void Update()
         {
-            if (globalLight == null || phaseSeconds <= 0f)
+            if ((globalLight == null && directionalLight == null) || phaseSeconds <= 0f)
                 return;
 
             timer += Time.deltaTime;
@@ -35,8 +36,18 @@ namespace ChronoLoop.Gameplay
                 ? (phaseTime - phaseSeconds) / phaseSeconds
                 : 1f - phaseTime / phaseSeconds;
 
-            globalLight.color = Color.Lerp(day, night, blend);
-            globalLight.intensity = Mathf.Lerp(1f, 0.35f, blend);
+            Color targetColor = Color.Lerp(day, night, blend);
+            float targetIntensity = Mathf.Lerp(1f, 0.35f, blend);
+            if (globalLight != null)
+            {
+                globalLight.color = targetColor;
+                globalLight.intensity = targetIntensity;
+            }
+            if (directionalLight != null)
+            {
+                directionalLight.color = targetColor;
+                directionalLight.intensity = targetIntensity;
+            }
         }
     }
 
