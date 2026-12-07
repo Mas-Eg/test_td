@@ -26,7 +26,7 @@ namespace ChronoLoop.Gameplay
 
             foreach (EnemyController enemy in FindObjectsByType<EnemyController>(FindObjectsSortMode.None))
             {
-                if (enemy == null || !enemy.Alive) continue;
+                if (enemy == null || !enemy.Alive || enemy.Data == null) continue;
                 if (data.attackType == AttackType.Siege && enemy.Data.movement == MovementType.Air) continue;
                 Vector3 delta = enemy.transform.position - transform.position;
                 delta.y = 0f;

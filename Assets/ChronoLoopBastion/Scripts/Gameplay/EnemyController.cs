@@ -14,7 +14,7 @@ namespace ChronoLoop.Gameplay
         private float hp;
         private bool blocked;
 
-        public bool Alive => hp > 0f;
+        public bool Alive => hp > 0f && data != null;
         public EnemyDataSO Data => data;
         public float CurrentHealth => Mathf.Max(0f, hp);
 
