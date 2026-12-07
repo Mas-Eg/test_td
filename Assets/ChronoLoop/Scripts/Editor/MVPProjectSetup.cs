@@ -280,8 +280,10 @@ namespace ChronoLoop.Editor
             {
                 string backupFolder = Data + "/_LegacyBackups";
                 EnsureFolder(backupFolder);
+                // Keep the backup outside Unity's native .asset importer so obsolete
+                // MonoScript GUIDs inside the backup cannot produce new missing-script warnings.
                 string backupPath = AssetDatabase.GenerateUniqueAssetPath(
-                    backupFolder + "/" + System.IO.Path.GetFileNameWithoutExtension(path) + "_legacy.asset");
+                    backupFolder + "/" + System.IO.Path.GetFileNameWithoutExtension(path) + "_legacy.asset.disabled");
                 string error = AssetDatabase.MoveAsset(path, backupPath);
                 if (!string.IsNullOrEmpty(error))
                     throw new System.InvalidOperationException(
