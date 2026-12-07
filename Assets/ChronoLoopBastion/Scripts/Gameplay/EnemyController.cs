@@ -28,6 +28,7 @@ namespace ChronoLoop.Gameplay
                 return;
             }
             data = enemyData;
+            ChronoLoop.ModelMaterialBinder.Apply(gameObject, "Enemy");
             path = route;
             citadel = targetCitadel;
             resources = resourceManager;

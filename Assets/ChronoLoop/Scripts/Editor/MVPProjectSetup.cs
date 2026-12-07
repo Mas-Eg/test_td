@@ -22,6 +22,9 @@ namespace ChronoLoop.Editor
         [MenuItem("Chrono-Loop/Build MVP Test Scene")]
         public static void Build()
         {
+            if (!URPMaterialRepair.EnsureMaterialAssets())
+                return;
+
             GameObject grass = FindModel("01_Grass_Tile");
             GameObject dirt = FindModel("02_Dirt_Tile");
             GameObject road = FindModel("03_Cobblestone_Road_Tile");

@@ -125,6 +125,7 @@ namespace ChronoLoop
                 citadelInstance.name = "CitadelVisual";
                 citadelInstance.transform.localPosition = Vector3.zero;
                 citadelInstance.transform.localRotation = Quaternion.identity;
+                ModelMaterialBinder.Apply(citadelInstance, "Citadel");
             }
         }
 
