@@ -2,8 +2,22 @@ using UnityEngine;
 
 namespace ChronoLoop
 {
+    /// <summary>
+    /// Runtime cell with a guaranteed full-size ground slab and an independent
+    /// gameplay/decorative overlay. Ground geometry is procedural so imported GLB
+    /// bounds can never collapse a tile into a thin strip.
+    /// </summary>
     public sealed class GridCell : MonoBehaviour
     {
+        private const string GroundObjectName = "GroundSurface";
+        private const string ContentObjectName = "CellContent";
+        private const float TileTop = 0.025f;
+        private const float TileBottom = -0.075f;
+
+        private GameObject groundSurface;
+        private GameObject groundSource;
+        private GameObject roadSurface;
+
         public Vector2Int Coordinates { get; private set; }
         public TileKind Kind { get; private set; }
         public bool IsOccupied => Kind != TileKind.Grass;
@@ -15,17 +29,16 @@ namespace ChronoLoop
             Grid = grid;
             Coordinates = coordinates;
             Kind = kind;
-
-            if (ground != null)
-                Content = InstantiateFittedVisual(ground, transform, kind);
+            groundSource = ground;
+            CreateGroundSurface(ground, kind.ToString(), 0f);
 
             BoxCollider cellCollider = GetComponent<BoxCollider>();
             if (cellCollider == null)
                 cellCollider = gameObject.AddComponent<BoxCollider>();
 
             float size = Grid != null ? Grid.CellSize : 1f;
-            cellCollider.size = new Vector3(size * 0.96f, size * 0.3f, size * 0.96f);
-            cellCollider.center = new Vector3(0f, size * 0.05f, 0f);
+            cellCollider.size = new Vector3(size, size * 0.2f, size);
+            cellCollider.center = new Vector3(0f, 0f, 0f);
         }
 
         public bool TrySet(TileKind kind, GameObject visual)
@@ -36,8 +49,22 @@ namespace ChronoLoop
                 return false;
 
             DestroyContent();
-            if (visual != null)
-                Content = InstantiateFittedVisual(visual, transform, kind);
+
+            if (kind == TileKind.Road || kind == TileKind.Swamp)
+            {
+                string role = kind == TileKind.Road ? "Road" : "Dirt";
+                roadSurface = CreateGroundSurface(visual, role, 0.035f, ContentObjectName);
+                Content = roadSurface;
+            }
+            else if (visual != null)
+            {
+                GameObject instance = InstantiateFittedVisual(visual, transform, kind);
+                if (instance != null)
+                {
+                    instance.name = ContentObjectName + "_" + kind;
+                    Content = instance;
+                }
+            }
 
             Kind = kind;
             return true;
@@ -47,9 +74,9 @@ namespace ChronoLoop
 
         public void SetGroundVisual(GameObject ground)
         {
-            DestroyContent();
-            if (ground != null)
-                Content = InstantiateFittedVisual(ground, transform, TileKind.Grass);
+            groundSource = ground;
+            DestroyGroundSurface();
+            CreateGroundSurface(ground, ground != null ? ground.name : "Grass", 0f);
         }
 
         public void ClearToGrass(GameObject grassVisual)
@@ -58,10 +85,91 @@ namespace ChronoLoop
                 return;
 
             DestroyContent();
-            if (grassVisual != null)
-                Content = InstantiateFittedVisual(grassVisual, transform, TileKind.Grass);
-
+            SetGroundVisual(grassVisual);
             Kind = TileKind.Grass;
+        }
+
+        private GameObject CreateGroundSurface(GameObject source, string materialRole, float yOffset,
+            string objectName = GroundObjectName)
+        {
+            GameObject surface = new GameObject(objectName);
+            surface.transform.SetParent(transform, false);
+            surface.transform.localPosition = new Vector3(0f, yOffset, 0f);
+            float size = Grid != null ? Grid.CellSize : 1f;
+            surface.transform.localScale = new Vector3(size, 1f, size);
+
+            MeshFilter filter = surface.AddComponent<MeshFilter>();
+            filter.sharedMesh = CreateTileMesh();
+            MeshRenderer renderer = surface.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = ModelMaterialBinder.GetMaterialForRole(materialRole);
+
+            if (renderer.sharedMaterial == null && source != null)
+            {
+                Renderer sourceRenderer = source.GetComponentInChildren<Renderer>(true);
+                if (sourceRenderer != null)
+                    renderer.sharedMaterial = sourceRenderer.sharedMaterial;
+            }
+
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = true;
+            return surface;
+        }
+
+        private static Mesh CreateTileMesh()
+        {
+            Mesh mesh = new Mesh { name = "ChronoLoop_FullCellTile" };
+            mesh.vertices = new[]
+            {
+                new Vector3(-0.5f, TileTop, -0.5f),
+                new Vector3( 0.5f, TileTop, -0.5f),
+                new Vector3( 0.5f, TileTop,  0.5f),
+                new Vector3(-0.5f, TileTop,  0.5f),
+                new Vector3(-0.5f, TileBottom, -0.5f),
+                new Vector3( 0.5f, TileBottom, -0.5f),
+                new Vector3( 0.5f, TileBottom,  0.5f),
+                new Vector3(-0.5f, TileBottom,  0.5f)
+            };
+            mesh.uv = new[]
+            {
+                new Vector2(0f, 0f), new Vector2(1f, 0f),
+                new Vector2(1f, 1f), new Vector2(0f, 1f),
+                new Vector2(0f, 0f), new Vector2(1f, 0f),
+                new Vector2(1f, 1f), new Vector2(0f, 1f)
+            };
+            mesh.triangles = new[]
+            {
+                // Top face
+                0, 2, 1, 0, 3, 2,
+                // Bottom face
+                4, 5, 6, 4, 6, 7,
+                // Four sides
+                0, 1, 5, 0, 5, 4,
+                1, 2, 6, 1, 6, 5,
+                2, 3, 7, 2, 7, 6,
+                3, 0, 4, 3, 4, 7
+            };
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private void DestroyGroundSurface()
+        {
+            if (groundSurface != null)
+            {
+                if (Application.isPlaying) Destroy(groundSurface);
+                else DestroyImmediate(groundSurface);
+            }
+
+            // The initial ground object is named GroundSurface; road overlays are
+            // stored separately in Content and are not destroyed here.
+            Transform existing = transform.Find(GroundObjectName);
+            if (existing != null)
+            {
+                if (Application.isPlaying) Destroy(existing.gameObject);
+                else DestroyImmediate(existing.gameObject);
+            }
+            groundSurface = null;
         }
 
         private void DestroyContent()
@@ -69,18 +177,17 @@ namespace ChronoLoop
             if (Content == null)
                 return;
 
-            if (Application.isPlaying)
-                Destroy(Content);
-            else
-                DestroyImmediate(Content);
+            if (Application.isPlaying) Destroy(Content);
+            else DestroyImmediate(Content);
 
             Content = null;
+            roadSurface = null;
         }
 
         /// <summary>
-        /// Instantiates a model, normalizes its footprint to the cell and rests its
-        /// lowest point on the cell plane. Ground/road models are flattened into
-        /// shallow slabs so imported GLB side geometry cannot create tall fences.
+        /// Fits scenery to a predictable cell footprint and grounds its lowest
+        /// renderer bound. The Citadel is deliberately treated as a 3D structure,
+        /// never flattened like a ground tile.
         /// </summary>
         public static GameObject InstantiateFittedVisual(GameObject prefab, Transform parent, TileKind kind)
         {
@@ -95,49 +202,44 @@ namespace ChronoLoop
 
             Renderer[] renderers = instance.GetComponentsInChildren<Renderer>(true);
             if (renderers.Length == 0)
+            {
+                ModelMaterialBinder.Apply(instance, kind.ToString());
                 return instance;
+            }
 
-            Bounds bounds = GetCombinedBounds(renderers);
+            Bounds initialBounds = GetCombinedBounds(renderers);
             float cellSize = parent.GetComponent<GridCell>()?.Grid != null
                 ? parent.GetComponent<GridCell>().Grid.CellSize
                 : 1f;
 
-            bool isGround = kind == TileKind.Grass || kind == TileKind.Spawn ||
-                            kind == TileKind.Citadel || kind == TileKind.Road ||
-                            kind == TileKind.Swamp;
+            bool isGroundOverlay = kind == TileKind.Road || kind == TileKind.Swamp;
+            float horizontalSize = Mathf.Max(initialBounds.size.x, initialBounds.size.z, 0.001f);
+            float targetFootprint = cellSize * GetFootprintFactor(kind);
+            float horizontalScale = targetFootprint / horizontalSize;
 
-            float horizontalSize = Mathf.Max(bounds.size.x, bounds.size.z, 0.001f);
-            float footprint = cellSize * GetFootprintFactor(kind);
-            float horizontalScale = footprint / horizontalSize;
-
-            if (isGround)
+            if (isGroundOverlay)
             {
-                float sourceHeight = Mathf.Max(bounds.size.y, 0.001f);
-                float targetThickness = cellSize * 0.12f;
+                float sourceHeight = Mathf.Max(initialBounds.size.y, 0.001f);
+                float targetThickness = cellSize * 0.08f;
                 instance.transform.localScale = new Vector3(
-                    horizontalScale,
-                    targetThickness / sourceHeight,
-                    horizontalScale);
+                    horizontalScale, targetThickness / sourceHeight, horizontalScale);
             }
             else
             {
                 float maxHeight = cellSize * GetMaximumHeight(kind);
-                float verticalScale = bounds.size.y > 0.001f
-                    ? maxHeight / bounds.size.y
+                float verticalScale = initialBounds.size.y > 0.001f
+                    ? maxHeight / initialBounds.size.y
                     : horizontalScale;
-                float uniformScale = Mathf.Min(horizontalScale, verticalScale);
-                instance.transform.localScale = Vector3.one * uniformScale;
+                instance.transform.localScale = Vector3.one * Mathf.Min(horizontalScale, verticalScale);
             }
 
-            bounds = GetCombinedBounds(renderers);
-            Vector3 centerLocal = parent.InverseTransformPoint(bounds.center);
+            Bounds fittedBounds = GetCombinedBounds(renderers);
+            Vector3 centerLocal = parent.InverseTransformPoint(fittedBounds.center);
             Vector3 bottomLocal = parent.InverseTransformPoint(
-                new Vector3(bounds.center.x, bounds.min.y, bounds.center.z));
+                new Vector3(fittedBounds.center.x, fittedBounds.min.y, fittedBounds.center.z));
 
             instance.transform.localPosition -= new Vector3(
-                centerLocal.x,
-                bottomLocal.y,
-                centerLocal.z);
+                centerLocal.x, bottomLocal.y, centerLocal.z);
 
             ModelMaterialBinder.Apply(instance, kind.ToString());
             return instance;

@@ -53,6 +53,12 @@ namespace ChronoLoop
             }
         }
 
+        /// <summary>Returns the shared URP material used by procedural ground tiles.</summary>
+        public static Material GetMaterialForRole(string modelOrRole)
+        {
+            return GetMaterial(GetMaterialKey(modelOrRole));
+        }
+
         private static Material GetMaterial(string key)
         {
             if (Cache.TryGetValue(key, out Material cached) && cached != null)
