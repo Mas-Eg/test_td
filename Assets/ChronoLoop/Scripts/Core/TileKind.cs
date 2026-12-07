@@ -6,6 +6,9 @@ namespace ChronoLoop
         Road,
         Forest,
         Rock,
+        Mountain,
+        Crystal,
+        Swamp,
         Tower,
         Citadel,
         Spawn
