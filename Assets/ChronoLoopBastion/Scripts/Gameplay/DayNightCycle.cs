@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.Rendering.Universal;
 
 namespace ChronoLoop.Gameplay
@@ -38,32 +37,18 @@ namespace ChronoLoop.Gameplay
 
             Color targetColor = Color.Lerp(day, night, blend);
             float targetIntensity = Mathf.Lerp(1f, 0.35f, blend);
+
             if (globalLight != null)
             {
                 globalLight.color = targetColor;
                 globalLight.intensity = targetIntensity;
             }
+
             if (directionalLight != null)
             {
                 directionalLight.color = targetColor;
                 directionalLight.intensity = targetIntensity;
             }
         }
-    }
-
-    public sealed class GameSpeed : MonoBehaviour
-    {
-        private void Update()
-        {
-            Keyboard keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.spaceKey.wasPressedThisFrame)
-                Time.timeScale = Mathf.Approximately(Time.timeScale, 0f) ? 1f : 0f;
-        }
-
-        public void Pause() => Time.timeScale = 0f;
-        public void Normal() => Time.timeScale = 1f;
-        public void Fast() => Time.timeScale = 2f;
-
-        private void OnDisable() => Time.timeScale = 1f;
     }
 }

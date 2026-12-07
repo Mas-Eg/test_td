@@ -68,6 +68,12 @@ namespace ChronoLoop.Gameplay
                     yield break;
                 }
 
+                if (wave.spawns == null)
+                {
+                    Debug.LogError("Wave " + wave.wave + " has no spawn list.", this);
+                    continue;
+                }
+
                 foreach (WaveConfigSO.Spawn config in wave.spawns)
                 {
                     if (config == null || config.enemy == null || config.enemy.prefab == null)
