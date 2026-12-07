@@ -1,6 +1,7 @@
 using UnityEngine;
 using ChronoLoop;
 using ChronoLoop.Gameplay;
+using ChronoLoop.Narrative;
 
 namespace ChronoLoop.Gameplay
 {
@@ -14,6 +15,9 @@ namespace ChronoLoop.Gameplay
         [SerializeField] private RoadBuilder roads;
         [SerializeField] private CitadelHealth citadel;
         [SerializeField] private WaveDirector waves;
+        [SerializeField] private NarrativeManager narrative;
+        private string narrativeTitle;
+        private string narrativeText;
         private GUIStyle label;
         private GUIStyle panel;
 
@@ -26,6 +30,24 @@ namespace ChronoLoop.Gameplay
             if (roads == null) roads = FindFirstObjectByType<RoadBuilder>();
             if (citadel == null) citadel = FindFirstObjectByType<CitadelHealth>();
             if (waves == null) waves = FindFirstObjectByType<WaveDirector>();
+            if (narrative == null) narrative = FindFirstObjectByType<NarrativeManager>();
+        }
+
+        private void OnEnable()
+        {
+            if (narrative != null) narrative.EventTriggered += OnNarrativeEvent;
+        }
+
+        private void OnDisable()
+        {
+            if (narrative != null) narrative.EventTriggered -= OnNarrativeEvent;
+        }
+
+        private void OnNarrativeEvent(NarrativeEventDefinition definition)
+        {
+            if (definition == null) return;
+            narrativeTitle = definition.title;
+            narrativeText = definition.summary;
         }
 
         private void OnGUI()
@@ -48,6 +70,7 @@ namespace ChronoLoop.Gameplay
                 "  Wave: " + (waves != null ? waves.CurrentWave.ToString() : "-"), label);
             GUILayout.Label("Road: " + (roads != null ? roads.Path.Count + " cells / " + (roads.IsComplete ? "complete" : "building") : "missing"), label);
             GUILayout.Label("Build mode: " + (build != null ? (build.CardMode ? "CARD " + (build.SelectedCardIndex + 1) : build.Mode.ToString()) : "-"), label);
+            GUILayout.Label("R: next loop after run | Space: pause", label);
             if (deck != null)
             {
                 for (int i = 0; i < deck.Hand.Count; i++)
@@ -57,6 +80,15 @@ namespace ChronoLoop.Gameplay
                 }
             }
             GUILayout.EndArea();
+
+            if (!string.IsNullOrEmpty(narrativeText))
+            {
+                GUILayout.BeginArea(new Rect(12, Screen.height - 150, Mathf.Min(620, Screen.width - 24), 138), GUIContent.none, panel);
+                GUILayout.Label(narrativeTitle, label);
+                GUILayout.Label(narrativeText, label);
+                if (GUILayout.Button("Continue")) { narrativeTitle = null; narrativeText = null; }
+                GUILayout.EndArea();
+            }
         }
     }
 }

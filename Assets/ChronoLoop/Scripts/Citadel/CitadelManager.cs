@@ -12,6 +12,15 @@ namespace ChronoLoop
         public event Action<CitadelBuildingDefinition, int> BuildingUpgraded;
 
         private void Awake() { if (timeLoop == null) timeLoop = FindFirstObjectByType<TimeLoopManager>(); }
+        private void Start()
+        {
+            if (timeLoop == null) return;
+            foreach (CitadelBuildingDefinition definition in buildings)
+                if (definition != null && !string.IsNullOrWhiteSpace(definition.buildingId) &&
+                    timeLoop.GetBuildingLevel(definition.buildingId) == 0)
+                    timeLoop.SetBuildingLevel(definition.buildingId, 1);
+        }
+
         public int GetLevel(string id) => timeLoop != null ? timeLoop.GetBuildingLevel(id) : 0;
 
         public bool TryUpgrade(string id)

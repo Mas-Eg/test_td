@@ -12,11 +12,12 @@ Unity project foundation for an isometric hybrid-graphics Tower Defense / Roguel
 Open this repository root in Unity Hub. The project assets are under `Assets/`; packages and editor version are pinned in `Packages/manifest.json` and `ProjectSettings/ProjectVersion.txt`.
 
 ## Create the MVP test scene
-1. Open the repository root in Unity 2022.3.62f1 and wait for package import.
-2. If prompted, enable the Input System and restart the Editor.
-3. Wait for the GLB models under `Assets/ChronoLoop/Art/Models` to import.
-4. Choose **Chrono-Loop → Build MVP Test Scene**.
-5. Open `Assets/ChronoLoop/Scenes/ChronoLoop_MVP.unity` and press Play.
+1. Open the repository root in Unity 2022.3.62f1 and wait for Package Manager resolution.
+2. In **Edit → Project Settings → Player**, set **Active Input Handling** to **Input System Package (New)** or **Both**, then restart the Editor if prompted.
+3. In **Project Settings → Graphics** (and Quality), assign `Assets/Settings/UniversalRP.asset` as the Scriptable Render Pipeline Asset.
+4. Wait for the GLB models under `Assets/ChronoLoop/Art/Models` to import.
+5. Choose **Chrono-Loop → Build MVP Test Scene**.
+6. Open `Assets/ChronoLoop/Scenes/ChronoLoop_MVP.unity` and press Play.
 
 ## Controls
 - **1–5** — build mode: road, forest, rock, tower, erase.
