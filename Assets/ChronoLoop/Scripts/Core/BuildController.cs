@@ -97,7 +97,13 @@ namespace ChronoLoop
                 case BuildMode.Road: roadBuilder?.TryExtend(position); break;
                 case BuildMode.Forest: grid.TryPlace(position, TileKind.Forest); break;
                 case BuildMode.Rock: grid.TryPlace(position, TileKind.Rock); break;
-                case BuildMode.Tower: grid.TryPlace(position, TileKind.Tower); break;
+                case BuildMode.Tower:
+                    if (resources == null || resources.Wallet == null || resources.Wallet.SpendGold(grid.TowerBuildCost))
+                    {
+                        if (!grid.TryPlace(position, TileKind.Tower) && resources != null && resources.Wallet != null)
+                            resources.Wallet.AddGold(grid.TowerBuildCost);
+                    }
+                    break;
                 case BuildMode.Erase: grid.Remove(position); break;
             }
         }

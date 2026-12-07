@@ -35,6 +35,8 @@ namespace ChronoLoop
         public float CellSize => cellSize;
         public Vector2Int SpawnCell => spawnCell;
         public Vector2Int CitadelCell => citadelCell;
+        public TowerDataSO TowerDefinition => towerDefinition;
+        public int TowerBuildCost => towerDefinition != null ? Mathf.Max(0, towerDefinition.buildCost) : 0;
         public event Action<GridCell> CellChanged;
         public event Action<GridCell> CellClicked;
 
