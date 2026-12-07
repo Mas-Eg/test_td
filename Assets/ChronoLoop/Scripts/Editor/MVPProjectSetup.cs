@@ -169,18 +169,7 @@ namespace ChronoLoop.Editor
                 camera = cameraObject.AddComponent<Camera>();
             }
 
-            // A 45-degree camera yaw gives the square XZ grid its isometric projection.
-            // Aim at the actual board centre so the Citadel and outer scenery remain in frame.
-            Vector3 boardCenter = gridObject.transform.TransformPoint(new Vector3(
-                (grid.Width - 1) * 0.5f, 0f, (grid.Height - 1) * 0.5f));
-            camera.transform.rotation = Quaternion.Euler(50f, 45f, 0f);
-            camera.transform.position = boardCenter - camera.transform.forward * 24f;
-            camera.orthographic = true;
-            camera.orthographicSize = 10f;
-            camera.nearClipPlane = 0.1f;
-            camera.farClipPlane = 100f;
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(0.055f, 0.065f, 0.09f);
+            ConfigureIsometricCamera(camera, grid);
 
             if (camera.GetComponent<AudioListener>() == null)
                 camera.gameObject.AddComponent<AudioListener>();
@@ -209,6 +198,59 @@ namespace ChronoLoop.Editor
             EditorUtility.DisplayDialog("Chrono-Loop MVP ready",
                 "Created " + ScenePath + "\n\nControls:\n1-5: select build mode\nC: toggle card mode\n1-5 in card mode: select hand card\nClick cells to place/build.\n\nBuild a continuous road from the left spawn to the Citadel before the first wave starts. Press R after a run ends to begin the next time loop.",
                 "OK");
+        }
+
+        /// <summary>
+        /// Fits the orthographic camera to the projected board bounds, including
+        /// the full cell footprint. This avoids clipping at wide and tall Game views.
+        /// </summary>
+        private static void ConfigureIsometricCamera(Camera camera, GridSystem grid)
+        {
+            if (camera == null || grid == null)
+                return;
+
+            camera.transform.rotation = Quaternion.Euler(35.264f, 45f, 0f);
+            camera.orthographic = true;
+
+            Vector3 boardCenter = (
+                grid.CellToWorld(new Vector2Int(0, 0)) +
+                grid.CellToWorld(new Vector2Int(grid.Width - 1, 0)) +
+                grid.CellToWorld(new Vector2Int(0, grid.Height - 1)) +
+                grid.CellToWorld(new Vector2Int(grid.Width - 1, grid.Height - 1))) * 0.25f;
+
+            float halfWidth = grid.Width * grid.CellSize * 0.5f;
+            float halfDepth = grid.Height * grid.CellSize * 0.5f;
+            Vector3 axisX = grid.transform.TransformVector(Vector3.right * halfWidth);
+            Vector3 axisZ = grid.transform.TransformVector(Vector3.forward * halfDepth);
+
+            float projectedHalfWidth = 0f;
+            float projectedHalfHeight = 0f;
+            Vector3[] corners =
+            {
+                boardCenter + axisX + axisZ,
+                boardCenter + axisX - axisZ,
+                boardCenter - axisX + axisZ,
+                boardCenter - axisX - axisZ
+            };
+
+            Quaternion inverseRotation = Quaternion.Inverse(camera.transform.rotation);
+            foreach (Vector3 corner in corners)
+            {
+                Vector3 local = inverseRotation * (corner - boardCenter);
+                projectedHalfWidth = Mathf.Max(projectedHalfWidth, Mathf.Abs(local.x));
+                projectedHalfHeight = Mathf.Max(projectedHalfHeight, Mathf.Abs(local.y));
+            }
+
+            camera.transform.position = boardCenter - camera.transform.forward * 30f;
+            float aspect = camera.aspect > 0.1f ? camera.aspect : 16f / 9f;
+            camera.orthographicSize = Mathf.Max(
+                projectedHalfHeight,
+                projectedHalfWidth / aspect) + grid.CellSize * 0.8f;
+
+            camera.nearClipPlane = 0.1f;
+            camera.farClipPlane = 100f;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.055f, 0.065f, 0.09f);
         }
 
         private static GameObject FindModel(string name)
