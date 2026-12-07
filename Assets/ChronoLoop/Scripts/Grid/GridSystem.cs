@@ -122,11 +122,10 @@ namespace ChronoLoop
 
             if (citadelModel != null)
             {
-                GameObject citadelInstance = Instantiate(citadelModel, citadel.transform);
-                citadelInstance.name = "CitadelVisual";
-                citadelInstance.transform.localPosition = Vector3.zero;
-                citadelInstance.transform.localRotation = Quaternion.identity;
-                ModelMaterialBinder.Apply(citadelInstance, "Citadel");
+                GameObject citadelInstance = GridCell.InstantiateFittedVisual(
+                    citadelModel, citadel.transform, TileKind.Citadel);
+                if (citadelInstance != null)
+                    citadelInstance.name = "CitadelVisual";
             }
         }
 
