@@ -20,6 +20,7 @@ namespace ChronoLoop
                 Content = Instantiate(ground, transform);
                 Content.transform.localPosition = Vector3.zero;
                 Content.transform.localRotation = Quaternion.identity;
+                ModelMaterialBinder.Apply(Content, kind.ToString());
             }
             var collider = GetComponent<BoxCollider>();
             if (collider == null) collider = gameObject.AddComponent<BoxCollider>();
@@ -37,6 +38,7 @@ namespace ChronoLoop
             {
                 Content.transform.localPosition = Vector3.zero;
                 Content.transform.localRotation = Quaternion.identity;
+                ModelMaterialBinder.Apply(Content, kind.ToString());
             }
             Kind = kind;
             return true;
@@ -52,6 +54,7 @@ namespace ChronoLoop
             {
                 Content.transform.localPosition = Vector3.zero;
                 Content.transform.localRotation = Quaternion.identity;
+                ModelMaterialBinder.Apply(Content, ground.name);
             }
         }
 
@@ -60,7 +63,11 @@ namespace ChronoLoop
             if (Kind == TileKind.Citadel || Kind == TileKind.Spawn) return;
             if (Content != null) Destroy(Content);
             Content = grassVisual != null ? Instantiate(grassVisual, transform) : null;
-            if (Content != null) Content.transform.localPosition = Vector3.zero;
+            if (Content != null)
+            {
+                Content.transform.localPosition = Vector3.zero;
+                ModelMaterialBinder.Apply(Content, "Grass");
+            }
             Kind = TileKind.Grass;
         }
 
