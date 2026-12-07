@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using ChronoLoop.Data;
+using ChronoLoop.Gameplay;
 
 namespace ChronoLoop
 {
@@ -20,6 +22,7 @@ namespace ChronoLoop
         [SerializeField] private GameObject rockModel;
         [SerializeField] private GameObject towerModel;
         [SerializeField] private GameObject citadelModel;
+        [SerializeField] private TowerDataSO towerDefinition;
 
         [Header("Endpoints")]
         [SerializeField] private Vector2Int spawnCell = new Vector2Int(0, 3);
@@ -66,6 +69,8 @@ namespace ChronoLoop
             spawnCell = new Vector2Int(0, height / 2);
             citadelCell = new Vector2Int(width - 1, height / 2);
         }
+
+        public void ConfigureTowerDefinition(TowerDataSO definition) => towerDefinition = definition;
 
         public void BuildGrid()
         {
