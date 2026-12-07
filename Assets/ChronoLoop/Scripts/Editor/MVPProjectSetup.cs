@@ -169,14 +169,14 @@ namespace ChronoLoop.Editor
                 camera = cameraObject.AddComponent<Camera>();
             }
 
-            // A 45-degree camera yaw gives the square XZ grid its isometric projection.
-            // Aim at the actual board centre so the Citadel and outer scenery remain in frame.
-            Vector3 boardCenter = gridObject.transform.TransformPoint(new Vector3(
-                (grid.Width - 1) * 0.5f, 0f, (grid.Height - 1) * 0.5f));
-            camera.transform.rotation = Quaternion.Euler(50f, 45f, 0f);
-            camera.transform.position = boardCenter - camera.transform.forward * 24f;
+            // A 35.264-degree pitch and 45-degree yaw provide a balanced
+            // orthographic isometric view of the complete square XZ board.
+            Vector3 boardCenter = grid.CellToWorld(new Vector2Int(
+                (grid.Width - 1) / 2, (grid.Height - 1) / 2));
+            camera.transform.rotation = Quaternion.Euler(35.264f, 45f, 0f);
+            camera.transform.position = boardCenter - camera.transform.forward * 30f;
             camera.orthographic = true;
-            camera.orthographicSize = 10f;
+            camera.orthographicSize = Mathf.Max(grid.Width * 0.68f, grid.Height * 0.88f);
             camera.nearClipPlane = 0.1f;
             camera.farClipPlane = 100f;
             camera.clearFlags = CameraClearFlags.SolidColor;
