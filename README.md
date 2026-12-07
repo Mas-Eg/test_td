@@ -23,6 +23,8 @@ Open this repository root in Unity Hub. The project assets are under `Assets/`; 
 - **C** — toggle card mode.
 - **1–5 in card mode** — select a card in hand.
 - **Mouse click** — build on a cell or play the selected card.
+- **R** — start the next time loop after a run ends.
+- **Space** — pause/resume.
 - Build a continuous road from the left spawn to the Citadel. The first wave begins after the route is complete.
 
 ## Included foundation
@@ -31,6 +33,8 @@ Open this repository root in Unity Hub. The project assets are under `Assets/`; 
 - Ancient Grove forest synergy and tower range bonus.
 - Data-driven tower/enemy definitions and sample wave.
 - Route-following enemies, Citadel health, tower targeting and upgrades.
+- Repeatable time loops: after a run, press R to rebuild the field, reset the run deck/resources and retain world memory, lore, chapter flags and Citadel shards.
+- Road construction increases entropy; day/night lighting and pause controls are active in the sample scene.
 - Time-loop progression, entropy, persistent world memory and JSON saves.
 - Data-driven narrative events, five chapter definitions and three endings.
 - Citadel buildings and persistent upgrade currency.
