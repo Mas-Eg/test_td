@@ -45,7 +45,7 @@ namespace ChronoLoop.Gameplay
 
         public bool Upgrade(ResourceManager resources)
         {
-            if (data == null || data.nextTier == null || resources == null ||
+            if (data == null || data.nextTier == null || resources == null || resources.Wallet == null ||
                 !resources.Wallet.SpendGold(data.upgradeCost)) return false;
             data = data.nextTier;
             level++;

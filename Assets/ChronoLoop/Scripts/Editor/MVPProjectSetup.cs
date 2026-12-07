@@ -22,6 +22,15 @@ namespace ChronoLoop.Editor
         [MenuItem("Chrono-Loop/Build MVP Test Scene")]
         public static void Build()
         {
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                EditorUtility.DisplayDialog("Chrono-Loop MVP", "Stop Play Mode before rebuilding the scene.", "OK");
+                return;
+            }
+
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWants())
+                return;
+
             if (!URPMaterialRepair.EnsureMaterialAssets())
                 return;
 
@@ -51,6 +60,7 @@ namespace ChronoLoop.Editor
             EnsureFolder(Data + "/Narrative");
             EnsureFolder(Data + "/Campaign");
             EnsureFolder(Data + "/Citadel");
+            EnsureFolder(Data + "/_LegacyBackups");
             EnsureFolder(Root + "/Prefabs");
             EnsureFolder(Root + "/Scenes");
 
@@ -61,6 +71,9 @@ namespace ChronoLoop.Editor
             TileDataSO crystalCard = CreateTile("Card_Crystal", "Time Crystal", TileType.Crystal, 3, rock);
 
             TowerDataSO towerData = CreateTowerData();
+            towerData.prefab = towerVisual;
+            EditorUtility.SetDirty(towerData);
+
             EnemyDataSO enemyData = CreateEnemyData(goblinVisual);
             WaveConfigSO wave = CreateWave(enemyData);
             List<TileDataSO> deckCards = new List<TileDataSO>();
@@ -149,15 +162,22 @@ namespace ChronoLoop.Editor
             hudObject.AddComponent<MVPDebugHUD>();
 
             Camera camera = Camera.main;
-            if (camera != null)
+            if (camera == null)
             {
-                camera.transform.position = new Vector3(5.5f, 13f, -3.5f);
-                camera.transform.rotation = Quaternion.Euler(58f, 0f, 0f);
-                camera.orthographic = true;
-                camera.orthographicSize = 8.5f;
-                camera.clearFlags = CameraClearFlags.SolidColor;
-                camera.backgroundColor = new Color(0.055f, 0.065f, 0.09f);
+                GameObject cameraObject = new GameObject("Main Camera");
+                cameraObject.tag = "MainCamera";
+                camera = cameraObject.AddComponent<Camera>();
             }
+
+            camera.transform.position = new Vector3(5.5f, 13f, -3.5f);
+            camera.transform.rotation = Quaternion.Euler(58f, 0f, 0f);
+            camera.orthographic = true;
+            camera.orthographicSize = 8.5f;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.055f, 0.065f, 0.09f);
+
+            if (camera.GetComponent<AudioListener>() == null)
+                camera.gameObject.AddComponent<AudioListener>();
 
             Light light = Object.FindFirstObjectByType<Light>();
             if (light != null)
@@ -170,7 +190,9 @@ namespace ChronoLoop.Editor
             }
             Child(root, "GameSpeed").AddComponent<GameSpeed>();
 
-            EditorSceneManager.SaveScene(scene, ScenePath);
+            if (!EditorSceneManager.SaveScene(scene, ScenePath))
+                throw new System.InvalidOperationException("Could not save generated scene to " + ScenePath);
+
             EditorBuildSettings.scenes = new[]
             {
                 new EditorBuildSettingsScene(ScenePath, true)
@@ -214,16 +236,33 @@ namespace ChronoLoop.Editor
 
         private static void SetObject(Object target, string property, Object value)
         {
+            if (target == null)
+                throw new System.ArgumentNullException(nameof(target));
+
             SerializedObject serialized = new SerializedObject(target);
-            serialized.FindProperty(property).objectReferenceValue = value;
+            SerializedProperty field = serialized.FindProperty(property);
+            if (field == null || field.propertyType != SerializedPropertyType.ObjectReference)
+                throw new System.InvalidOperationException(
+                    "Serialized object reference field '" + property + "' was not found on " + target.GetType().Name);
+
+            field.objectReferenceValue = value;
             serialized.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(target);
         }
 
         private static void SetObject<T>(Object target, string property, List<T> values) where T : Object
         {
+            if (target == null)
+                throw new System.ArgumentNullException(nameof(target));
+            if (values == null)
+                throw new System.ArgumentNullException(nameof(values));
+
             SerializedObject serialized = new SerializedObject(target);
             SerializedProperty array = serialized.FindProperty(property);
+            if (array == null || !array.isArray)
+                throw new System.InvalidOperationException(
+                    "Serialized list field '" + property + "' was not found on " + target.GetType().Name);
+
             array.arraySize = values.Count;
             for (int i = 0; i < values.Count; i++)
                 array.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
@@ -231,11 +270,38 @@ namespace ChronoLoop.Editor
             EditorUtility.SetDirty(target);
         }
 
+        private static T GetOrCreateAsset<T>(string path) where T : ScriptableObject
+        {
+            T asset = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (asset != null)
+                return asset;
+
+            if (System.IO.File.Exists(path))
+            {
+                string backupFolder = Data + "/_LegacyBackups";
+                EnsureFolder(backupFolder);
+                // Keep the backup outside Unity's native .asset importer so obsolete
+                // MonoScript GUIDs inside the backup cannot produce new missing-script warnings.
+                string backupPath = AssetDatabase.GenerateUniqueAssetPath(
+                    backupFolder + "/" + System.IO.Path.GetFileNameWithoutExtension(path) + "_legacy.asset.disabled");
+                string error = AssetDatabase.MoveAsset(path, backupPath);
+                if (!string.IsNullOrEmpty(error))
+                    throw new System.InvalidOperationException(
+                        "Could not preserve legacy generated asset '" + path + "': " + error);
+                Debug.LogWarning("Moved incompatible generated asset to " + backupPath);
+            }
+
+            string folder = System.IO.Path.GetDirectoryName(path).Replace("\\", "/");
+            EnsureFolder(folder);
+            asset = ScriptableObject.CreateInstance<T>();
+            AssetDatabase.CreateAsset(asset, path);
+            return asset;
+        }
+
         private static TileDataSO CreateTile(string file, string title, TileType type, int cost, GameObject visual)
         {
             string path = Data + "/Cards/" + file + ".asset";
-            TileDataSO asset = AssetDatabase.LoadAssetAtPath<TileDataSO>(path);
-            if (asset == null) { asset = ScriptableObject.CreateInstance<TileDataSO>(); AssetDatabase.CreateAsset(asset, path); }
+            TileDataSO asset = GetOrCreateAsset<TileDataSO>(path);
             asset.id = file;
             asset.displayName = title;
             asset.type = type;
@@ -248,8 +314,7 @@ namespace ChronoLoop.Editor
         private static TowerDataSO CreateTowerData()
         {
             string path = Data + "/Towers/ArcherTower.asset";
-            TowerDataSO asset = AssetDatabase.LoadAssetAtPath<TowerDataSO>(path);
-            if (asset == null) { asset = ScriptableObject.CreateInstance<TowerDataSO>(); AssetDatabase.CreateAsset(asset, path); }
+            TowerDataSO asset = GetOrCreateAsset<TowerDataSO>(path);
             asset.id = "tower_archer";
             asset.displayName = "Archer Tower";
             asset.attackType = AttackType.Physical;
@@ -265,8 +330,7 @@ namespace ChronoLoop.Editor
         private static EnemyDataSO CreateEnemyData(GameObject visual)
         {
             string path = Data + "/Enemies/AshenRaider.asset";
-            EnemyDataSO asset = AssetDatabase.LoadAssetAtPath<EnemyDataSO>(path);
-            if (asset == null) { asset = ScriptableObject.CreateInstance<EnemyDataSO>(); AssetDatabase.CreateAsset(asset, path); }
+            EnemyDataSO asset = GetOrCreateAsset<EnemyDataSO>(path);
             asset.id = "enemy_ashen_raider";
             asset.displayName = "Ashen Raider";
             asset.hp = 28f;
@@ -282,23 +346,33 @@ namespace ChronoLoop.Editor
         private static GameObject CreateEnemyPrefab(GameObject visual)
         {
             const string path = Root + "/Prefabs/AshenRaider.prefab";
-            GameObject existing = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-            if (existing != null) return existing;
+
             GameObject prefabRoot = new GameObject("AshenRaider");
             prefabRoot.AddComponent<EnemyController>();
-            GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(visual);
+
+            GameObject model = PrefabUtility.InstantiatePrefab(visual) as GameObject;
+            if (model == null)
+                model = Object.Instantiate(visual);
+
+            model.name = visual.name;
             model.transform.SetParent(prefabRoot.transform, false);
             model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
+            ModelMaterialBinder.Apply(model, "Enemy");
+
             GameObject saved = PrefabUtility.SaveAsPrefabAsset(prefabRoot, path);
             Object.DestroyImmediate(prefabRoot);
+
+            if (saved == null)
+                throw new System.InvalidOperationException("Could not create enemy prefab at " + path);
+
             return saved;
         }
 
         private static WaveConfigSO CreateWave(EnemyDataSO enemy)
         {
             string path = Data + "/Waves/Wave_01.asset";
-            WaveConfigSO asset = AssetDatabase.LoadAssetAtPath<WaveConfigSO>(path);
-            if (asset == null) { asset = ScriptableObject.CreateInstance<WaveConfigSO>(); AssetDatabase.CreateAsset(asset, path); }
+            WaveConfigSO asset = GetOrCreateAsset<WaveConfigSO>(path);
             asset.wave = 1;
             asset.bossWave = false;
             asset.spawns = new List<WaveConfigSO.Spawn>
@@ -312,8 +386,7 @@ namespace ChronoLoop.Editor
         private static NarrativeEventDefinition CreateElianaEvent()
         {
             string path = Data + "/Narrative/Eliana_Remembers.asset";
-            NarrativeEventDefinition asset = AssetDatabase.LoadAssetAtPath<NarrativeEventDefinition>(path);
-            if (asset == null) { asset = ScriptableObject.CreateInstance<NarrativeEventDefinition>(); AssetDatabase.CreateAsset(asset, path); }
+            NarrativeEventDefinition asset = GetOrCreateAsset<NarrativeEventDefinition>(path);
             asset.eventId = "eliana_remembers_loop_2";
             asset.title = "Элиана помнит";
             asset.summary = "«Ты снова вернулся. На этот раз я помню больше, чем должна. Библиотека Цитадели хранит следы предыдущих итераций».";
@@ -335,8 +408,7 @@ namespace ChronoLoop.Editor
             for (int i = 0; i < ids.Length; i++)
             {
                 string path = Data + "/Campaign/" + ids[i] + ".asset";
-                ChapterDefinition asset = AssetDatabase.LoadAssetAtPath<ChapterDefinition>(path);
-                if (asset == null) { asset = ScriptableObject.CreateInstance<ChapterDefinition>(); AssetDatabase.CreateAsset(asset, path); }
+                ChapterDefinition asset = GetOrCreateAsset<ChapterDefinition>(path);
                 asset.chapterId = ids[i];
                 asset.displayName = names[i];
                 asset.unlockedByDefault = i == 0;
@@ -358,8 +430,7 @@ namespace ChronoLoop.Editor
             for (int i = 0; i < result.Length; i++)
             {
                 string path = Data + "/Campaign/" + ids[i] + ".asset";
-                EndingDefinition asset = AssetDatabase.LoadAssetAtPath<EndingDefinition>(path);
-                if (asset == null) { asset = ScriptableObject.CreateInstance<EndingDefinition>(); AssetDatabase.CreateAsset(asset, path); }
+                EndingDefinition asset = GetOrCreateAsset<EndingDefinition>(path);
                 asset.endingId = ids[i];
                 asset.displayName = names[i];
                 asset.minimumLoops = 5;
@@ -380,8 +451,7 @@ namespace ChronoLoop.Editor
             for (int i = 0; i < result.Length; i++)
             {
                 string path = Data + "/Citadel/" + ids[i] + ".asset";
-                CitadelBuildingDefinition asset = AssetDatabase.LoadAssetAtPath<CitadelBuildingDefinition>(path);
-                if (asset == null) { asset = ScriptableObject.CreateInstance<CitadelBuildingDefinition>(); AssetDatabase.CreateAsset(asset, path); }
+                CitadelBuildingDefinition asset = GetOrCreateAsset<CitadelBuildingDefinition>(path);
                 asset.buildingId = ids[i];
                 asset.displayName = names[i];
                 asset.maximumLevel = 3;
