@@ -1,39 +1,39 @@
 # Chrono-Loop Bastion — MVP Foundation
 
-Unity 2022.3 LTS / Unity 6. This repository contains a gameplay-code foundation, not a finished playable build.
+Unity **6000.3.30f1 LTS** / URP **17.3.0**. This folder contains gameplay components used by the current MVP scene builder. It is not a second, independent copy of the core project.
 
-## Included foundations
-- ScriptableObject definitions for tile, tower, enemy and wave data.
-- 12x8 XZ grid, orthogonal neighbors and grid placement API.
-- Road extension from the current endpoint with orthogonal adjacency and no repeated cells.
-- Forest connected-component detection and an Ancient Grove range modifier receiver.
-- Run economy, entropy threshold events and five-card deck foundations.
-- Enemy health/armor, tower targeting/upgrades, wave configuration runner.
-- Citadel HP, day/night Light2D interpolation, game speed and generic object-pool scaffolding.
+## Included gameplay components
 
-## Core stabilization on feature/core-refactor
-- Replaces legacy UnityEngine.Input keyboard/mouse polling in the ChronoLoop build controller, game speed controller and legacy starter build manager with Input System APIs.
-- Validates grid dimensions and endpoint coordinates before creating cells.
-- Makes grid coordinate conversion transform-aware and keeps the board on the XZ plane.
-- Corrects combat target range measurement to XZ and applies the Ancient Grove range multiplier when a synergy receiver is present.
-- Prevents damage from bypassing armor with an unconditional minimum of one damage.
+- `CitadelHealth` — runtime Citadel health and damage events.
+- `DayNightCycle` — day/night interpolation for the configured URP 2D or directional light.
+- `EnemyController` — enemy health, armor and route-following behavior.
+- `GameSpeed` — pause and time-scale controls.
+- `TowerController` — tower targeting and combat behavior.
+- `WaveDirector` — data-driven wave spawning along the route returned by the authoritative `RoadBuilder`.
+- `MVPDebugHUD` — temporary runtime diagnostics.
+- `ObjectPool` — generic pooling foundation.
 
-## Setup
-1. Use a Unity version compatible with the Input System and Universal RP.
-2. Install the Input System package, Universal RP and TextMeshPro as required by the project.
-3. Import GLB models into Assets/ChronoLoop/Art/Models with a compatible GLB importer such as glTFast.
-4. Generate the board from Chrono-Loop > Generate Grid-Road-Synergy Scene.
-5. Assign ScriptableObject assets and combat prefabs in the Inspector.
+All gameplay components use the `ChronoLoop.Gameplay` namespace and are referenced by `Assets/ChronoLoop/Scripts/Editor/MVPProjectSetup.cs`.
 
-## Important architecture boundary
-There are two grid implementations under different namespaces:
-- ChronoLoop.GridSystem — scene-backed XZ board used by GridCell, RoadBuilder and SynergySystem.
-- ChronoLoop.Gameplay.GridSystem — data-only card/deck prototype used by the early DeckController.
+## Authoritative system ownership
 
-They do not conflict at the C# type level, but they are not integrated. The card prototype must be migrated to the scene-backed grid before the card UI is considered playable. Avoid adding new gameplay features to the data-only grid.
+- The only grid implementation is `ChronoLoop.GridSystem` in `Assets/ChronoLoop/Scripts/Grid/GridSystem.cs`.
+- `GridCell`, `RoadBuilder`, `SynergySystem` and `BuildController` operate on that grid.
+- `DeckController` uses the same grid through `GridSystem.TryPlace` and `RoadBuilder.TryExtend`; there is no separate `ChronoLoop.Gameplay.GridSystem` implementation in the current `main` branch.
+- `RunEconomy` is defined once in `Assets/ChronoLoop/Scripts/Domain/RunEconomy.cs`; `ResourceManager` is its MonoBehaviour adapter.
+- `DayNightCycle` and `GameSpeed` are separate, single-purpose components. Do not combine their type declarations into a `WorldCycle` file or redeclare either class elsewhere.
+- Time-loop state and progression are owned by `TimeLoopManager`, `RunSessionController`, `CampaignManager` and the domain save models. Do not recreate these types in aggregate files such as `WorldCycle` or `CampaignDefinitions`.
 
-## Known incomplete systems
-The route in WaveDirector is still a two-point placeholder. The current scene generator creates the Grid/Road/Synergy test scene, not the full combat/card scene. Drag-and-drop previews, full synergy aggregation (Ore Vein, Swamp Road, Cemetery at Night), tower-role-specific modifiers, barracks squad AI/respawn, projectile/AOE pooling, enemy registry/spatial targeting, boss extraction, rift spawning, meta progression, save data and production UI remain to be implemented.
+## Legacy prototype boundary
 
-## Verification
-Changes were reviewed statically through source inspection. Unity Editor compilation and Play Mode tests have not been run in this environment. Open the project in its target Unity version and check the Console for compile errors and missing package references before merging.
+The original starter Tower Defense implementation remains under `Assets/Scripts/` and is associated with `Assets/TowerDefense_Starter.unity`. It is retained as a separate legacy sample. Do not wire its global `GameManager`, `BuildManager`, `Enemy`, `Tower` or `EnemySpawner` into the Chrono-Loop MVP. Remove that prototype only as a separate migration task after confirming that its scene and assets are no longer needed.
+
+## Build and verification
+
+1. Open the repository root with Unity **6000.3.30f1**.
+2. Resolve packages from `Packages/manifest.json`.
+3. Import the GLB models in `Assets/ChronoLoop/Art/Models`.
+4. Run **Chrono-Loop → Build MVP Test Scene**.
+5. Check the Console, open `Assets/ChronoLoop/Scenes/ChronoLoop_MVP.unity`, and test the generated scene in Play Mode.
+
+The source audit is static. A successful GitHub commit does not prove that Unity compilation, serialized scene references, imported model materials or Play Mode behavior are valid; those checks must be completed in the Editor.
