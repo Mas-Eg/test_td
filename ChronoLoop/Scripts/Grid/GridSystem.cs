@@ -185,33 +185,38 @@ namespace ChronoLoop
             {
                 case TileKind.Road: return roadModel;
                 case TileKind.Forest: return treeModel;
-                case TileKind.Rock: return rockModel;
+                case TileKind.Rock:
+                case TileKind.Mountain:
+                case TileKind.Crystal: return rockModel;
+                case TileKind.Swamp: return dirtModel;
                 case TileKind.Tower: return towerModel;
                 default: return grassModel;
             }
         }
 
-        public bool TryPlace(Vector2Int position, TileKind kind)
+        public bool TryPlace(Vector2Int position, TileKind kind) =>
+            TryPlace(position, kind, null);
+
+        public bool TryPlace(Vector2Int position, TileKind kind, GameObject visualOverride)
         {
             GridCell cell = GetCell(position);
-            if (cell == null || position == spawnCell || position == citadelCell)
-                return false;
+            if (cell == null || position == spawnCell || position == citadelCell) return false;
+            if (kind == TileKind.Grass || kind == TileKind.Spawn || kind == TileKind.Citadel) return false;
+            if (cell.Kind != TileKind.Grass) return false;
 
-            if (kind == TileKind.Grass || kind == TileKind.Spawn || kind == TileKind.Citadel)
-                return false;
+            GameObject visual = visualOverride != null ? visualOverride : GetVisual(kind);
+            bool success = cell.TrySet(kind, visual);
+            if (!success) return false;
 
-            if (kind == TileKind.Road && cell.Kind != TileKind.Grass)
-                return false;
+            if (kind == TileKind.Tower && cell.Content != null && towerDefinition != null)
+            {
+                TowerController controller = cell.Content.GetComponent<TowerController>();
+                if (controller == null) controller = cell.Content.AddComponent<TowerController>();
+                controller.SetDefinition(towerDefinition);
+            }
 
-            if (kind != TileKind.Road && kind != TileKind.Tower &&
-                cell.Kind != TileKind.Grass && cell.Kind != TileKind.Road)
-                return false;
-
-            bool success = cell.TrySet(kind, GetVisual(kind));
-            if (success)
-                CellChanged?.Invoke(cell);
-
-            return success;
+            CellChanged?.Invoke(cell);
+            return true;
         }
 
         public bool Remove(Vector2Int position)
